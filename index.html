@@ -545,7 +545,7 @@ const GAMES={
   shell:{icon:"🧢",name:"야바위",ds:"공이 든 컵을 끝까지 눈으로 따라가세요. 맞힌 사람은 탈출, 틀리면 다음 라운드로."},
   fight:{icon:"🥊",name:"격투",ds:"1대1 스틱맨 대결. 짝이 없으면 컴퓨터와 붙습니다. 이긴 사람은 탈출, 진 사람은 다음 라운드로."},
   aim:{icon:"🎯",name:"과녁 맞추기",ds:"15초 동안 뜨는 과녁을 빠르게 누르세요. 점수가 가장 낮은 사람이 삽니다."},
-  race:{icon:"🐎",name:"경마",ds:"15초 동안 화면을 빠르게 두드려 내 말을 달리게 하세요. 꼴찌가 삽니다."},
+  race:{icon:"🐎",name:"경마",ds:"빠르게 두드려 말을 달리게 하세요. 결승선은 매 판 무작위이고 알려주지 않습니다. 꼴찌가 삽니다."},
   tug:{icon:"🪢",name:"줄다리기",ds:"청팀·홍팀으로 나뉘어 15초 동안 당깁니다. 진 팀만 모아 룰렛을 돌려 커피를 정합니다."},
   cafe:{icon:"☕",name:"카페 랜덤 고르기",ds:"방장이 후보 카페를 적으면 룰렛으로 오늘 갈 곳을 정합니다. 커피값과는 별개예요."},
   random:{icon:"🎲",name:"게임 랜덤 고르기",ds:"아래 게임 중 하나를 무작위로 골라 그대로 시작합니다."}
@@ -559,8 +559,10 @@ const PICK_SHUFFLE=3000, PICK_REVEAL=1600;   // 랜덤 고르기: 섞는 시간 
    그 화면으로 바로 들어가고, 나머지는 ready 단계에서 5초를 센 뒤 시작한다. */
 const GO_COUNT=5000;
 const SELF_COUNT={nerve:1, cho:1, aim:1, fight:1, cafe:1};
-/* 경마 · 줄다리기: 누른 횟수가 그대로 거리다. RACE_GOAL 번이면 트랙 끝. */
-const RACE_MS=15000, RACE_GOAL=90, TAP_SEND=180;
+/* 경마 · 줄다리기: 누른 횟수가 그대로 거리다.
+   결승선까지 몇 번인지는 판마다 무작위로 뽑고 화면에 적지 않는다 — 미리 알면 속도를 조절할 수 있으니까.
+   전원이 같은 숫자를 쓰고(배짱 버튼의 폭탄 시간과 같은 원칙), 결과 화면에서 공개한다. */
+const RACE_MS=15000, RACE_GOAL_MIN=55, RACE_GOAL_MAX=105, TAP_SEND=180;
 /* 줄다리기 매듭: 한 사람당 이만큼의 차이가 나면 완전히 끌려간다.
    고정값으로 두면 인원이 많을 때 합계 차이가 금세 커져 매듭이 끝까지 튕겼다. */
 const TUG_PER=14;
@@ -1042,7 +1044,7 @@ function initHostState(){
     players:{}, order:[],
     phase:"lobby", game:null, roundKey:null, stage:null, boom:false, spin:null,
     roster:[], alive:[], uniRound:1, maxNum:20, rpsRound:1, cpu:null, trials:REACT_TRIALS, cho:null,
-    cafes:[], cafePick:null, shell:null, shellRound:1, shellAns:null, aim:null, roulAuto:false,
+    cafes:[], cafePick:null, shell:null, shellRound:1, shellAns:null, aim:null, roulAuto:false, goal:0,
     fights:null, fightRound:1,
     holder:null, from:null, passes:0,
     entries:{}, board:null, note:"", loser:null, lastLoser:null, menu:{}, teams:{},
@@ -1339,6 +1341,8 @@ function beginGame(g,trials,cafes){
   }
   if(g==="race"||g==="tug"){
     ST.teams={};
+    ST.goal=RACE_GOAL_MIN+Math.floor(Math.random()*(RACE_GOAL_MAX-RACE_GOAL_MIN+1));
+    HOST.raceEnd=0;
     if(g==="tug"){                               // 두 팀으로 무작위 분할 (A=0, B=1)
       const ids=roster.slice();
       for(let i=ids.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=ids[i]; ids[i]=ids[j]; ids[j]=t; }
@@ -1390,6 +1394,9 @@ function hostTick(){
 
   if(ST.phase==="play"&&(ST.game==="race"||ST.game==="tug")){
     ST.remain=Math.max(0,RACE_MS-(now-HOST.phaseStart));
+    if(ST.game==="race"&&!HOST.raceEnd&&ST.roster.some(id=>tapOf(id)>=ST.goal))
+      HOST.raceEnd=now+300;                     // 결승선 통과 — 남은 보고를 받고 끝낸다
+    if(HOST.raceEnd&&now>=HOST.raceEnd) return resolveRace();
     // 마지막 탭 보고가 도착할 여유를 두고 끝낸다
     if(now-HOST.phaseStart>RACE_MS+400) return ST.game==="tug"?resolveTug():resolveRace();
     if(now-HOST.lastB>=200){ HOST.lastB=now; netBroadcast(); }   // 5Hz 로 보내고 각 기기가 보간
@@ -1660,7 +1667,8 @@ function resolveRace(){
   const rows=ST.roster.map(id=>({id,n:tapOf(id)})).sort((a,b)=>b.n-a.n);
   const L=rows[rows.length-1].id;
   ST.phase="result"; ST.loser=L; ST.lastLoser=L;
-  ST.note="1위 "+rows[0].n+"번 · "+(RACE_MS/1000)+"초";
+  ST.note="결승선 "+ST.goal+"번 · 1위 "+rows[0].n+"번"+
+    (rows[0].n>=ST.goal?" 🏁 완주":" · 아무도 못 넘음");
   ST.board=rows.map(r=>({id:r.id, loser:r.id===L, label:r.n+"번"}));
   netBroadcast();
 }
@@ -3213,7 +3221,7 @@ function vRace(){
     '<div class="deadline"><i id="bar"></i></div>'+
     (isTug?'<div class="rope"><i id="knot"></i></div><div class="note" id="tl"></div>':'')+
     '<div class="track">'+
-    (isTug?'':'<div class="finline"><span></span><span>'+RACE_GOAL+'번 → 🏁 결승선</span></div>')+
+    (isTug?'':'<div class="finline"><span></span><span>🏁 결승선 (몇 번인지는 비밀)</span></div>')+
     ids.map(id=>{
       const red=isTug&&(m.teams||{})[id]===1;
       return '<div class="lane"><span class="ln'+(id===ME.id?" me":"")+
@@ -3271,8 +3279,9 @@ function paintRace(){
     if(t===0){ a+=v; na++; } else if(t===1){ b+=v; nb++; }
     if(!e||e.last===v) return;
     e.last=v;
-    e.b.style.left=clamp(v/RACE_GOAL*100,0,100).toFixed(1)+"%";
-    e.b.classList.toggle("fin",v>=RACE_GOAL);
+    const goal=m.goal||RACE_GOAL_MAX;
+    e.b.style.left=clamp(v/goal*100,0,100).toFixed(1)+"%";
+    e.b.classList.toggle("fin",v>=goal);
   });
   if(r.knot){
     const pa=na?a/na:0, pb=nb?b/nb:0;               // 결과와 같은 기준(1인당)으로 움직인다
