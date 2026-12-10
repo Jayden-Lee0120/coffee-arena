@@ -284,22 +284,29 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
 /* 경마 · 줄다리기 */
 .track{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:14px;
   background:var(--surface);border:1px solid var(--line)}
-.lane{display:grid;grid-template-columns:72px 1fr 32px;align-items:center;gap:7px;height:21px}
+.lane{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px;height:21px}
 .lane .ln{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lane .ln.me{color:var(--amber);font-weight:700}
+.lane .ln.me{font-weight:700}
+.lane .ln.blu{color:#74B6FF}
+.lane .ln.red{color:#FF8E76}
 .lane .lt{position:relative;height:100%}
 .lane .lt i{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;
   background:var(--surface2);border-radius:1px}
+.lane .lt::after{content:"";position:absolute;right:0;top:1px;bottom:1px;width:2px;   /* 결승선 */
+  background:rgba(243,232,214,.3);border-radius:1px}
 .lane .lt b{position:absolute;top:0;left:0;line-height:21px;font-size:16px;
   transform:translateX(-50%);transition:left .2s linear}
-.lane .lc{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:right}
-.rope{position:relative;height:26px;border-radius:999px;background:var(--surface2);border:1px solid var(--line)}
+.rope{position:relative;height:26px;border-radius:999px;border:1px solid var(--line);
+  background:linear-gradient(90deg,rgba(116,182,255,.26) 0 50%,rgba(255,92,62,.26) 50% 100%)}
 .rope i{position:absolute;top:50%;left:50%;width:15px;height:15px;margin:-8px 0 0 -8px;border-radius:50%;
   background:var(--amber);box-shadow:0 0 0 4px rgba(245,165,36,.18);transition:left .2s linear}
+/* 어디를 두드려야 하는지 한눈에 보이도록 테두리를 빨갛게 둔다 */
 .tappad{width:100%;min-height:126px;border-radius:16px;display:grid;place-items:center;align-content:center;gap:4px;
-  background:var(--surface);border:1px solid var(--line);color:var(--cream);
+  background:var(--surface);border:2.5px solid var(--ember);color:var(--cream);
+  box-shadow:0 0 0 4px rgba(255,92,62,.13);
   touch-action:none;-webkit-user-select:none;user-select:none}
-.tappad:active{background:rgba(245,165,36,.16);border-color:var(--amber)}
+.tappad:active{background:rgba(255,92,62,.2);box-shadow:0 0 0 7px rgba(255,92,62,.2)}
+.tappad .tl2{color:var(--ember)}
 .tappad:disabled{opacity:.45}
 .tappad .tl2{font-family:var(--display);font-size:22px}
 .tappad .tn{font-family:var(--mono);font-size:42px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
@@ -534,7 +541,7 @@ const GAMES={
   fight:{icon:"🥊",name:"격투",ds:"1대1 스틱맨 대결. 짝이 없으면 컴퓨터와 붙습니다. 이긴 사람은 탈출, 진 사람은 다음 라운드로."},
   aim:{icon:"🎯",name:"과녁 맞추기",ds:"15초 동안 뜨는 과녁을 빠르게 누르세요. 점수가 가장 낮은 사람이 삽니다."},
   race:{icon:"🐎",name:"경마",ds:"15초 동안 화면을 빠르게 두드려 내 말을 달리게 하세요. 꼴찌가 삽니다."},
-  tug:{icon:"🪢",name:"줄다리기",ds:"두 팀으로 나뉘어 15초 동안 당깁니다. 진 팀에서 가장 적게 당긴 사람이 삽니다."},
+  tug:{icon:"🪢",name:"줄다리기",ds:"청팀·홍팀으로 나뉘어 15초 동안 당깁니다. 진 팀에서 가장 적게 당긴 사람이 삽니다."},
   cafe:{icon:"☕",name:"카페 랜덤 고르기",ds:"방장이 후보 카페를 적으면 룰렛으로 오늘 갈 곳을 정합니다. 커피값과는 별개예요."},
   random:{icon:"🎲",name:"게임 랜덤 고르기",ds:"아래 게임 중 하나를 무작위로 골라 그대로 시작합니다."}
 };
@@ -548,7 +555,10 @@ const PICK_SHUFFLE=3000, PICK_REVEAL=1600;   // 랜덤 고르기: 섞는 시간 
 const GO_COUNT=5000;
 const SELF_COUNT={nerve:1, cho:1, aim:1, fight:1, cafe:1};
 /* 경마 · 줄다리기: 누른 횟수가 그대로 거리다. RACE_GOAL 번이면 트랙 끝. */
-const RACE_MS=15000, RACE_GOAL=90, TUG_SPAN=50, TAP_SEND=180;
+const RACE_MS=15000, RACE_GOAL=90, TAP_SEND=180;
+/* 줄다리기 매듭: 한 사람당 이만큼의 차이가 나면 완전히 끌려간다.
+   고정값으로 두면 인원이 많을 때 합계 차이가 금세 커져 매듭이 끝까지 튕겼다. */
+const TUG_PER=14;
 const SHELL_PEEK=1300, SHELL_MS=15000, SHELL_PICK=8000;   // 야바위: 확인 / 섞기 / 고르기
 const AIM_COUNT=5000, AIM_MS=15000, AIM_POOL=10;          // 과녁: 카운트다운 / 진행 시간 / 동시 표시 한도
 
@@ -1668,9 +1678,9 @@ function resolveTug(){
   const rows=ST.roster.map(id=>({id,n:tapOf(id),t:ST.teams[id]}))
                       .sort((x,y)=>(x.t-y.t)||(y.n-x.n));
   ST.phase="result"; ST.loser=L; ST.lastLoser=L;
-  ST.note="A팀 "+a+" : "+b+" B팀"+(lose<0?" · 무승부":" · "+(lose===0?"B":"A")+"팀 승");
+  ST.note="청팀 "+a+" : "+b+" 홍팀"+(lose<0?" · 무승부":" · "+(lose===0?"홍":"청")+"팀 승");
   ST.board=rows.map(r=>({id:r.id, loser:r.id===L,
-    label:(r.t===0?"A":r.t===1?"B":"-")+" "+r.n+"번"}));
+    label:(r.t===0?"청":r.t===1?"홍":"-")+" "+r.n+"번"}));
   netBroadcast();
 }
 
@@ -3160,7 +3170,7 @@ function paintReady(){
 /* ---- 경마 · 줄다리기 ---- */
 /* 누른 횟수가 그대로 거리다. 내 화면은 내 숫자로 바로 반응하고(지연 0),
    남의 말은 방장이 0.2초마다 보내 주는 숫자로 움직인다. */
-const tap={key:"",n:0,sent:0,at:0};
+const tap={key:"",n:0,sent:0,at:0,hit:0};
 function sendTap(force){
   if(tap.sent===tap.n) return;
   const now=Date.now();
@@ -3171,7 +3181,7 @@ function sendTap(force){
 function vRace(){
   keepAwake(true);
   const m=ST, isTug=(m.game==="tug");
-  if(tap.key!==m.roundKey){ tap.key=m.roundKey; tap.n=0; tap.sent=0; tap.at=0; }
+  if(tap.key!==m.roundKey){ tap.key=m.roundKey; tap.n=0; tap.sent=0; tap.at=0; tap.hit=0; }
   const ids=m.roster.slice();
   if(isTug) ids.sort((x,y)=>((m.teams||{})[x]||0)-((m.teams||{})[y]||0));
   stage.innerHTML=
@@ -3179,33 +3189,41 @@ function vRace(){
     '<h2 class="title" style="margin-top:-8px">'+(isTug?"빠르게 눌러 당기세요":"빠르게 눌러 달리세요")+'</h2>'+
     '<div class="deadline"><i id="bar"></i></div>'+
     (isTug?'<div class="rope"><i id="knot"></i></div><div class="note" id="tl"></div>':'')+
-    '<div class="track">'+ids.map(id=>
-      '<div class="lane"><span class="ln'+(id===ME.id?" me":"")+'">'+
-        (isTug?((m.teams||{})[id]===1?"B ":"A "):"")+esc(emojiOf(id))+" "+esc(nameOf(id))+'</span>'+
-      '<span class="lt"><i></i><b data-id="'+esc(id)+'">'+esc(emojiOf(id))+'</b></span>'+
-      '<span class="lc" data-id="'+esc(id)+'">0</span></div>').join("")+'</div>'+
+    '<div class="track">'+ids.map(id=>{
+      const red=isTug&&(m.teams||{})[id]===1;
+      return '<div class="lane"><span class="ln'+(id===ME.id?" me":"")+
+        (isTug?(red?" red":" blu"):"")+'">'+
+        esc(emojiOf(id))+" "+esc(nameOf(id))+'</span>'+
+      '<span class="lt"><i></i><b data-id="'+esc(id)+'">'+esc(emojiOf(id))+'</b></span></div>';
+    }).join("")+'</div>'+
     '<button class="tappad" id="tp"><span class="tl2">'+(isTug?"당기기":"달리기")+'</span>'+
     '<span class="tn" id="tn">0</span></button>'+
     '<div class="panel"><ul class="rulelist">'+
     (isTug
-      ? '<li>두 팀으로 <b>무작위</b>로 나뉘었습니다. 버튼을 빠르게 두드려 줄을 당기세요.</li>'+
+      ? '<li><span class="cool">청팀</span>·<span class="hot">홍팀</span>으로 <b>무작위</b>로 나뉘었습니다. '+
+          '빨간 테두리 안을 빠르게 두드려 당기세요.</li>'+
         '<li>팀 전체의 횟수를 더해 많은 쪽이 이깁니다. 매듭이 우리 쪽으로 오면 <span class="cool">이기는 중</span>.</li>'+
         '<li><span class="hot">진 팀에서 가장 적게 당긴 사람</span>이 삽니다.</li>'
-      : '<li>버튼을 빠르게 두드리면 그만큼 내 말이 앞으로 갑니다. '+RACE_GOAL+'번이면 결승선.</li>'+
+      : '<li><b>빨간 테두리 안</b>을 빠르게 두드리면 그만큼 내 말이 앞으로 갑니다. '+RACE_GOAL+'번이면 결승선.</li>'+
         '<li>위 트랙에 <span class="cool">전원의 말</span>이 실시간으로 보입니다.</li>'+
         '<li>15초 뒤 <span class="hot">가장 적게 두드린 사람</span>이 삽니다.</li>')+
     '<li>관전 중인 사람은 보기만 합니다.</li></ul></div>'+
     '<div class="note" id="rn"></div>';
   const lane={};
-  stage.querySelectorAll(".lane .lt b").forEach(b=>{
-    lane[b.dataset.id]={b, c:stage.querySelector('.lc[data-id="'+b.dataset.id+'"]'), last:-1};
-  });
+  stage.querySelectorAll(".lane .lt b").forEach(b=>{ lane[b.dataset.id]={b, last:-1}; });
   refs.race={bar:$("#bar"), tn:$("#tn"), pad:$("#tp"), rn:$("#rn"),
              knot:$("#knot"), tl:$("#tl"), lane};
+  /* 한 번의 터치가 두 번으로 세어지지 않게 두 겹으로 막는다.
+     (1) 첫 손가락만 센다 — 손바닥이 함께 닿거나 두 손가락이 겹칠 때 같이 올라갔다
+     (2) 25ms(= 초당 40번) 안에 들어온 두 번째 신호는 버린다 — 사람 손으로는 불가능한 속도다 */
   const hit=ev=>{
     if(ev) ev.preventDefault();
+    if(ev&&ev.isPrimary===false) return;
     if(!ST||ST.phase!=="play"||getRemain()<=0) return;
     if(ST.roster.indexOf(ME.id)<0) return;             // 관전자는 기록되지 않는다
+    const now=Date.now();
+    if(now-tap.hit<25) return;
+    tap.hit=now;
     tap.n++;
     refs.race.tn.textContent=tap.n;
     if(tap.n%4===0) buzz(8);
@@ -3225,20 +3243,20 @@ function paintRace(){
   r.bar.parentNode.classList.toggle("warn",left<5000);
   sendTap(left<=0);
   const nOf=id=> id===ME.id ? Math.max(tap.n,((m.entries[id]||{}).n||0)) : ((m.entries[id]||{}).n||0);
-  let a=0,b=0;
+  let a=0,b=0,na=0,nb=0;
   m.roster.forEach(id=>{
-    const v=nOf(id), e=r.lane[id];
-    if((m.teams||{})[id]===0) a+=v; else if((m.teams||{})[id]===1) b+=v;
+    const v=nOf(id), e=r.lane[id], t=(m.teams||{})[id];
+    if(t===0){ a+=v; na++; } else if(t===1){ b+=v; nb++; }
     if(!e||e.last===v) return;
     e.last=v;
     e.b.style.left=clamp(v/RACE_GOAL*100,0,100).toFixed(1)+"%";
-    e.c.textContent=v;
   });
   if(r.knot){
-    const d=clamp((a-b)/TUG_SPAN,-1,1);
-    r.knot.style.left=(50-d*45).toFixed(1)+"%";     // A팀이 많이 당기면 매듭이 왼쪽(A쪽)으로 온다
-    r.tl.textContent="◀ A팀 "+a+"번 · B팀 "+b+"번 ▶"+
-      (a===b?" · 팽팽":(a>b?" · A팀이 당기는 중":" · B팀이 당기는 중"));
+    const span=TUG_PER*Math.max(1,na,nb);           // 인원이 많으면 눈금도 그만큼 넓힌다
+    const d=clamp((a-b)/span,-1,1);
+    r.knot.style.left=(50-d*45).toFixed(1)+"%";     // 청팀이 많이 당기면 매듭이 왼쪽(청팀 쪽)으로 온다
+    r.tl.textContent="◀ 청팀 "+a+" · "+b+" 홍팀 ▶"+
+      (a===b?" · 팽팽":(a>b?" · 청팀이 당기는 중":" · 홍팀이 당기는 중"));
   }
   if(left<=0){
     r.pad.disabled=true;
