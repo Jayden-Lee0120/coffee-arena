@@ -22,6 +22,7 @@ html,body{margin:0;padding:0}
 body{background:var(--ground);color:var(--cream);font-family:var(--body);font-size:15px;line-height:1.5;
   -webkit-font-smoothing:antialiased;overscroll-behavior-y:contain}
 body.noscroll{overflow:hidden;touch-action:none}   /* 과녁 진행 중 화면 흔들림 방지 */
+body.fixview{overflow:hidden}                      /* 두드리는 게임: 페이지는 고정, 트랙만 스크롤 */
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:4px}
 img{max-width:100%}
@@ -283,8 +284,9 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
 /* 참가자 관리 · 관전 */
 /* 경마 · 줄다리기 */
 .track{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:14px;
-  background:var(--surface);border:1px solid var(--line)}
-.lane{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px;height:21px}
+  background:var(--surface);border:1px solid var(--line);
+  max-height:42dvh;overflow-y:auto;touch-action:pan-y}   /* 인원이 많으면 트랙 안에서만 스크롤 */
+.lane{display:grid;grid-template-columns:78px 1fr;align-items:center;gap:8px;height:var(--lh,21px)}
 .lane .ln{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lane .ln.me{font-weight:700}
 .lane .ln.blu{color:#74B6FF}
@@ -292,9 +294,12 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
 .lane .lt{position:relative;height:100%}
 .lane .lt i{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;
   background:var(--surface2);border-radius:1px}
-.lane .lt::after{content:"";position:absolute;right:0;top:1px;bottom:1px;width:2px;   /* 결승선 */
-  background:rgba(243,232,214,.3);border-radius:1px}
-.lane .lt b{position:absolute;top:0;left:0;line-height:21px;font-size:16px;
+.lane .lt::after{content:"";position:absolute;right:0;top:0;bottom:0;width:6px;   /* 결승선 */
+  background:repeating-linear-gradient(180deg,#F3E8D6 0 4px,#2A2318 4px 8px)}
+.lane .lt b.fin{filter:drop-shadow(0 0 7px var(--mint))}   /* 결승선을 넘은 말 */
+.finline{display:grid;grid-template-columns:78px 1fr;gap:8px;margin-bottom:2px}
+.finline span:last-child{text-align:right;font-size:11.5px;color:var(--muted)}
+.lane .lt b{position:absolute;top:0;left:0;line-height:var(--lh,21px);font-size:16px;
   transform:translateX(-50%);transition:left .2s linear}
 .rope{position:relative;height:26px;border-radius:999px;border:1px solid var(--line);
   background:linear-gradient(90deg,rgba(116,182,255,.26) 0 50%,rgba(255,92,62,.26) 50% 100%)}
@@ -541,7 +546,7 @@ const GAMES={
   fight:{icon:"🥊",name:"격투",ds:"1대1 스틱맨 대결. 짝이 없으면 컴퓨터와 붙습니다. 이긴 사람은 탈출, 진 사람은 다음 라운드로."},
   aim:{icon:"🎯",name:"과녁 맞추기",ds:"15초 동안 뜨는 과녁을 빠르게 누르세요. 점수가 가장 낮은 사람이 삽니다."},
   race:{icon:"🐎",name:"경마",ds:"15초 동안 화면을 빠르게 두드려 내 말을 달리게 하세요. 꼴찌가 삽니다."},
-  tug:{icon:"🪢",name:"줄다리기",ds:"청팀·홍팀으로 나뉘어 15초 동안 당깁니다. 진 팀에서 가장 적게 당긴 사람이 삽니다."},
+  tug:{icon:"🪢",name:"줄다리기",ds:"청팀·홍팀으로 나뉘어 15초 동안 당깁니다. 진 팀만 모아 룰렛을 돌려 커피를 정합니다."},
   cafe:{icon:"☕",name:"카페 랜덤 고르기",ds:"방장이 후보 카페를 적으면 룰렛으로 오늘 갈 곳을 정합니다. 커피값과는 별개예요."},
   random:{icon:"🎲",name:"게임 랜덤 고르기",ds:"아래 게임 중 하나를 무작위로 골라 그대로 시작합니다."}
 };
@@ -1037,7 +1042,7 @@ function initHostState(){
     players:{}, order:[],
     phase:"lobby", game:null, roundKey:null, stage:null, boom:false, spin:null,
     roster:[], alive:[], uniRound:1, maxNum:20, rpsRound:1, cpu:null, trials:REACT_TRIALS, cho:null,
-    cafes:[], cafePick:null, shell:null, shellRound:1, shellAns:null, aim:null,
+    cafes:[], cafePick:null, shell:null, shellRound:1, shellAns:null, aim:null, roulAuto:false,
     fights:null, fightRound:1,
     holder:null, from:null, passes:0,
     entries:{}, board:null, note:"", loser:null, lastLoser:null, menu:{}, teams:{},
@@ -1263,15 +1268,7 @@ function handleAction(from,d){
       if(ST.phase!=="play"||ST.game!=="roul") return;
       if(from!==ST.hostId) return;                       // 룰렛은 방장만 돌린다
       if(ST.stage!=="idle") return;
-      const n=ST.roster.length; if(!n) return;
-      const k=Math.floor(Math.random()*n);
-      const slice=360/n;
-      const center=(k+0.5)*slice;
-      const jitter=(Math.random()-0.5)*slice*0.7;        // 칸 정중앙만 맞지 않도록
-      HOST.roulLoser=ST.roster[k]; HOST.spinAt=Date.now();
-      ST.stage="spin";
-      ST.spin={deg:Math.round((360*6+(360-center-jitter))*100)/100, dur:ROUL_SPIN};
-      return netBroadcast();
+      return spinWheel();
     }
     case "react": {
       if(ST.phase!=="play"||ST.game!=="react") return;
@@ -1308,6 +1305,7 @@ function beginGame(g,trials,cafes){
   ST.roster=roster.slice(); ST.entries={}; ST.board=null; ST.note=""; ST.loser=null;
   ST.rematch=0; ST.from=null; ST.passes=0;   // ST.menu 는 게임 전에 적어두므로 비우지 않는다
   HOST.picks={}; HOST.phaseStart=Date.now(); HOST.next=null; HOST.lastB=0;
+  HOST.autoSpin=0; HOST.notePre=""; ST.roulAuto=false;
   ST.remain = g==="nerve"?NV_COUNT : g==="unique"?UNI_LIMIT : g==="react"?REACT_LIMIT
             : g==="rps"?RPS_LIMIT : g==="cho"?NV_COUNT
             : g==="shell"?SHELL_PEEK : g==="aim"?AIM_COUNT
@@ -1318,7 +1316,7 @@ function beginGame(g,trials,cafes){
     HOST.fuse=FUSE_MIN+Math.random()*(FUSE_MAX-FUSE_MIN);
     HOST.goAt=0; HOST.boomAt=0; ST.stage="count";
   }
-  if(g==="roul"){ ST.stage="idle"; HOST.spinAt=0; HOST.roulLoser=null; }
+  if(g==="roul"){ ST.stage="idle"; HOST.spinAt=0; HOST.roulLoser=null; ST.roulAuto=false; }
   if(g==="rps"){
     ST.alive=roster.slice(); ST.rpsRound=1;
     // 컴퓨터의 손은 라운드 시작 시점에 확정되고 공개 전까지 방송되지 않는다
@@ -1372,7 +1370,7 @@ function toLobby(){
   ST.stage=null; ST.boom=false; ST.spin=null; ST.cpu=null; ST.cho=null; ST.pickGame=null;
   ST.shell=null; ST.shellAns=null; ST.aim=null; ST.fights=null; ST.teams={};
   HOST.picks={}; HOST.rps={}; HOST.taken={}; HOST.seq=0; HOST.next=null; HOST.pickGame=null;
-  HOST.shellPick={}; HOST.pend=null;
+  HOST.shellPick={}; HOST.pend=null; HOST.autoSpin=0; HOST.notePre=""; ST.roulAuto=false;
   netBroadcast();
 }
 
@@ -1450,6 +1448,7 @@ function hostTick(){
   }
 
   if(ST.phase==="play"&&ST.game==="roul"){
+    if(ST.stage==="idle"&&HOST.autoSpin&&now>=HOST.autoSpin) return spinWheel();
     if(ST.stage==="spin"&&now-HOST.spinAt>=ROUL_SPIN+700) resolveRoul();
     return;                                   // 대기 중에는 바뀌는 게 없으니 방송하지 않는다
   }
@@ -1670,17 +1669,21 @@ function resolveRace(){
 function resolveTug(){
   const team=t=>ST.roster.filter(id=>ST.teams[id]===t);
   const sum=t=>team(t).reduce((a,id)=>a+tapOf(id),0);
-  const a=sum(0), b=sum(1);
-  const lose = (a===b||!team(0).length||!team(1).length) ? -1 : (a<b?0:1);
+  const a=sum(0), b=sum(1), na=team(0).length, nb=team(1).length;
+  // 홀수 인원이면 한 팀이 한 명 많다. 합계로 겨루면 그 팀이 그냥 이기므로 1인당으로 비교한다.
+  const pa=na?a/na:0, pb=nb?b/nb:0;
+  const lose = (pa===pb||!na||!nb) ? -1 : (pa<pb?0:1);
   let pool = lose<0 ? ST.roster.slice() : team(lose);
   if(!pool.length) pool=ST.roster.slice();
-  const L=pool.slice().sort((x,y)=>tapOf(x)-tapOf(y))[0];
-  const rows=ST.roster.map(id=>({id,n:tapOf(id),t:ST.teams[id]}))
-                      .sort((x,y)=>(x.t-y.t)||(y.n-x.n));
-  ST.phase="result"; ST.loser=L; ST.lastLoser=L;
-  ST.note="청팀 "+a+" : "+b+" 홍팀"+(lose<0?" · 무승부":" · "+(lose===0?"홍":"청")+"팀 승");
-  ST.board=rows.map(r=>({id:r.id, loser:r.id===L,
-    label:(r.t===0?"청":r.t===1?"홍":"-")+" "+r.n+"번"}));
+  // 진 팀 안에서 누가 살지는 룰렛이 정한다. 화면·판정은 기존 룰렛 게임을 그대로 쓴다.
+  HOST.notePre="청팀 "+a+"("+na+"명) : "+b+"("+nb+"명) 홍팀"+
+    (na!==nb?" · 1인당 "+pa.toFixed(1)+" : "+pb.toFixed(1):"")+
+    (lose<0?" · 무승부 → 전원 룰렛":" · "+(lose===0?"청":"홍")+"팀 패 → 룰렛");
+  ST.game="roul"; ST.roundKey="roul-"+Date.now().toString(36);
+  ST.roster=pool; ST.entries={}; ST.board=null; ST.loser=null;
+  ST.stage="idle"; ST.spin=null; ST.roulAuto=true; ST.note=HOST.notePre;
+  HOST.roulLoser=null; HOST.spinAt=0;
+  HOST.autoSpin=Date.now()+1800;                       // 룰렛을 보여 준 뒤 저절로 돌아간다
   netBroadcast();
 }
 
@@ -1740,10 +1743,22 @@ function resolveCho(){
   netBroadcast();
 }
 
+/* 룰렛을 돌린다. 방장이 버튼을 누를 때와 줄다리기 뒤 자동 회전이 같은 코드를 쓴다. */
+function spinWheel(){
+  const n=ST.roster.length; if(!n) return;
+  const k=Math.floor(Math.random()*n);
+  const slice=360/n;
+  const center=(k+0.5)*slice;
+  const jitter=(Math.random()-0.5)*slice*0.7;          // 칸 정중앙만 맞지 않도록
+  HOST.roulLoser=ST.roster[k]; HOST.spinAt=Date.now(); HOST.autoSpin=0;
+  ST.stage="spin";
+  ST.spin={deg:Math.round((360*6+(360-center-jitter))*100)/100, dur:ROUL_SPIN};
+  return netBroadcast();
+}
 function resolveRoul(){
   const L=HOST.roulLoser;
   ST.phase="result"; ST.loser=L; ST.lastLoser=L;
-  ST.note=ST.roster.length+"명 중 당첨";
+  ST.note=(HOST.notePre?HOST.notePre+" · ":"")+ST.roster.length+"명 중 당첨";
   ST.board=ST.roster.map(id=>({id, label:id===L?"🎯 당첨":"세이프", loser:id===L}));
   netBroadcast();
 }
@@ -1940,6 +1955,7 @@ function render(){
   const v=currentView();
   const vk0=v.split(":")[0];
   if(vk0!=="aim"&&vk0!=="fight") document.body.classList.remove("noscroll");
+  if(vk0!=="race"&&vk0!=="tug") document.body.classList.remove("fixview");
   if(v!==viewKey){
     viewKey=v; const keep=refs.msg; refs={msg:keep}; stage.innerHTML="";
     // 로비를 스크롤해 둔 채로 게임이 시작되면 화면이 내려간 상태로 보여서 매번 맨 위로 올린다
@@ -2380,15 +2396,22 @@ function vRoul(){
   keepAwake(true);
   const m=ST, isHost=(ME.id===m.hostId);
   stage.innerHTML=
-    '<div class="eyebrow">룰렛 돌리기 · '+m.roster.length+'명</div>'+
-    '<h2 class="title" style="margin-top:-8px">'+(isHost?"돌릴 준비 됐나요?":"방장이 돌립니다")+'</h2>'+
+    '<div class="eyebrow">'+(m.roulAuto?"줄다리기 진 팀 "+m.roster.length+"명"
+                                       :"룰렛 돌리기 · "+m.roster.length+"명")+'</div>'+
+    '<h2 class="title" style="margin-top:-8px">'+
+      (m.roulAuto?"진 팀에서 한 명":(isHost?"돌릴 준비 됐나요?":"방장이 돌립니다"))+'</h2>'+
     '<div class="wheelwrap"><div class="wheelptr"></div>'+
     '<canvas class="wheel" id="wh"></canvas><div class="wheelhub">☕</div></div>'+
-    (isHost?'<button class="btn" id="spin">돌리기</button>'
-           :'<div class="panel center"><span class="lead" id="rs">방장이 돌릴 때까지 기다려 주세요</span></div>')+
+    (isHost&&!m.roulAuto
+      ?'<button class="btn" id="spin">돌리기</button>'
+      :'<div class="panel center"><span class="lead" id="rs">'+
+       (m.roulAuto?"곧 저절로 돌아갑니다":"방장이 돌릴 때까지 기다려 주세요")+'</span></div>')+
     '<div class="panel"><ul class="rulelist">'+
-    '<li>룰렛 칸은 <b>지금 접속한 인원</b>으로 자동 생성됩니다.</li>'+
-    '<li><span class="hot">방장만</span> 돌릴 수 있고, 결과는 모두의 화면에 똑같이 나옵니다.</li>'+
+    (m.roulAuto
+      ?'<li>줄다리기에서 <span class="hot">진 팀</span> 인원만 룰렛 칸이 됩니다.</li>'
+      :'<li>룰렛 칸은 <b>지금 접속한 인원</b>으로 자동 생성됩니다.</li>')+
+    (m.roulAuto?'<li>아무도 돌리지 않습니다. 결과는 모두의 화면에 똑같이 나옵니다.</li>'
+               :'<li><span class="hot">방장만</span> 돌릴 수 있고, 결과는 모두의 화면에 똑같이 나옵니다.</li>')+
     '<li>바늘이 가리킨 사람이 커피를 삽니다.</li></ul></div>'+
     '<div class="note" id="rn"></div>';
   refs.roul={cv:$("#wh"), btn:$("#spin"), rs:$("#rs"), rn:$("#rn")};
@@ -3189,7 +3212,9 @@ function vRace(){
     '<h2 class="title" style="margin-top:-8px">'+(isTug?"빠르게 눌러 당기세요":"빠르게 눌러 달리세요")+'</h2>'+
     '<div class="deadline"><i id="bar"></i></div>'+
     (isTug?'<div class="rope"><i id="knot"></i></div><div class="note" id="tl"></div>':'')+
-    '<div class="track">'+ids.map(id=>{
+    '<div class="track">'+
+    (isTug?'':'<div class="finline"><span></span><span>'+RACE_GOAL+'번 → 🏁 결승선</span></div>')+
+    ids.map(id=>{
       const red=isTug&&(m.teams||{})[id]===1;
       return '<div class="lane"><span class="ln'+(id===ME.id?" me":"")+
         (isTug?(red?" red":" blu"):"")+'">'+
@@ -3198,17 +3223,14 @@ function vRace(){
     }).join("")+'</div>'+
     '<button class="tappad" id="tp"><span class="tl2">'+(isTug?"당기기":"달리기")+'</span>'+
     '<span class="tn" id="tn">0</span></button>'+
-    '<div class="panel"><ul class="rulelist">'+
-    (isTug
-      ? '<li><span class="cool">청팀</span>·<span class="hot">홍팀</span>으로 <b>무작위</b>로 나뉘었습니다. '+
-          '빨간 테두리 안을 빠르게 두드려 당기세요.</li>'+
-        '<li>팀 전체의 횟수를 더해 많은 쪽이 이깁니다. 매듭이 우리 쪽으로 오면 <span class="cool">이기는 중</span>.</li>'+
-        '<li><span class="hot">진 팀에서 가장 적게 당긴 사람</span>이 삽니다.</li>'
-      : '<li><b>빨간 테두리 안</b>을 빠르게 두드리면 그만큼 내 말이 앞으로 갑니다. '+RACE_GOAL+'번이면 결승선.</li>'+
-        '<li>위 트랙에 <span class="cool">전원의 말</span>이 실시간으로 보입니다.</li>'+
-        '<li>15초 뒤 <span class="hot">가장 적게 두드린 사람</span>이 삽니다.</li>')+
-    '<li>관전 중인 사람은 보기만 합니다.</li></ul></div>'+
+    '<div class="note">'+(isTug?"1인당 평균으로 겨루고, 진 팀만 모아 룰렛을 돌립니다"
+                                :"가장 적게 두드린 사람이 커피를 삽니다")+'</div>'+
     '<div class="note" id="rn"></div>';
+  // 인원이 많으면 레인을 얇게 — 두드리는 칸까지 한 화면에 들어오게
+  stage.querySelector(".track").style.setProperty("--lh",
+    (ids.length>10?16:ids.length>6?19:22)+"px");
+  try{ window.scrollTo(0,0); }catch(e){}
+  document.body.classList.add("fixview");          // 두드리는 동안 페이지가 움직이지 않게
   const lane={};
   stage.querySelectorAll(".lane .lt b").forEach(b=>{ lane[b.dataset.id]={b, last:-1}; });
   refs.race={bar:$("#bar"), tn:$("#tn"), pad:$("#tp"), rn:$("#rn"),
@@ -3250,13 +3272,15 @@ function paintRace(){
     if(!e||e.last===v) return;
     e.last=v;
     e.b.style.left=clamp(v/RACE_GOAL*100,0,100).toFixed(1)+"%";
+    e.b.classList.toggle("fin",v>=RACE_GOAL);
   });
   if(r.knot){
-    const span=TUG_PER*Math.max(1,na,nb);           // 인원이 많으면 눈금도 그만큼 넓힌다
-    const d=clamp((a-b)/span,-1,1);
+    const pa=na?a/na:0, pb=nb?b/nb:0;               // 결과와 같은 기준(1인당)으로 움직인다
+    const d=clamp((pa-pb)/TUG_PER,-1,1);
     r.knot.style.left=(50-d*45).toFixed(1)+"%";     // 청팀이 많이 당기면 매듭이 왼쪽(청팀 쪽)으로 온다
     r.tl.textContent="◀ 청팀 "+a+" · "+b+" 홍팀 ▶"+
-      (a===b?" · 팽팽":(a>b?" · 청팀이 당기는 중":" · 홍팀이 당기는 중"));
+      (pa===pb?" · 팽팽":(pa>pb?" · 청팀이 당기는 중":" · 홍팀이 당기는 중"))+
+      (na!==nb?" · "+na+"대"+nb+", 1인당으로 비교":"");
   }
   if(left<=0){
     r.pad.disabled=true;
@@ -3474,8 +3498,10 @@ function patch(){
     const spinning=(m.stage==="spin");
     if(spinning) applySpin(refs.roul,true);
     if(refs.roul.btn){ refs.roul.btn.disabled=spinning; refs.roul.btn.textContent=spinning?"도는 중…":"돌리기"; }
-    if(refs.roul.rs) refs.roul.rs.textContent=spinning?"룰렛이 돌아가는 중…":"방장이 돌릴 때까지 기다려 주세요";
-    refs.roul.rn.textContent=m.roster.length+"칸 · 접속한 인원으로 자동 생성";
+    if(refs.roul.rs) refs.roul.rs.textContent=spinning?"룰렛이 돌아가는 중…"
+      :m.roulAuto?"곧 저절로 돌아갑니다":"방장이 돌릴 때까지 기다려 주세요";
+    refs.roul.rn.textContent=m.roulAuto?(m.note||"")
+      :m.roster.length+"칸 · 접속한 인원으로 자동 생성";
   }
   if(refs.react&&m.phase==="play"&&m.game==="react"){
     const fin=m.roster.filter(id=>m.entries[id]&&m.entries[id].done).length;
