@@ -281,6 +281,28 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
   100%{opacity:0;transform:translate(-50%,-190%) scale(1.15)}}
 
 /* 참가자 관리 · 관전 */
+/* 경마 · 줄다리기 */
+.track{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--line)}
+.lane{display:grid;grid-template-columns:72px 1fr 32px;align-items:center;gap:7px;height:21px}
+.lane .ln{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lane .ln.me{color:var(--amber);font-weight:700}
+.lane .lt{position:relative;height:100%}
+.lane .lt i{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;
+  background:var(--surface2);border-radius:1px}
+.lane .lt b{position:absolute;top:0;left:0;line-height:21px;font-size:16px;
+  transform:translateX(-50%);transition:left .2s linear}
+.lane .lc{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:right}
+.rope{position:relative;height:26px;border-radius:999px;background:var(--surface2);border:1px solid var(--line)}
+.rope i{position:absolute;top:50%;left:50%;width:15px;height:15px;margin:-8px 0 0 -8px;border-radius:50%;
+  background:var(--amber);box-shadow:0 0 0 4px rgba(245,165,36,.18);transition:left .2s linear}
+.tappad{width:100%;min-height:126px;border-radius:16px;display:grid;place-items:center;align-content:center;gap:4px;
+  background:var(--surface);border:1px solid var(--line);color:var(--cream);
+  touch-action:none;-webkit-user-select:none;user-select:none}
+.tappad:active{background:rgba(245,165,36,.16);border-color:var(--amber)}
+.tappad:disabled{opacity:.45}
+.tappad .tl2{font-family:var(--display);font-size:22px}
+.tappad .tn{font-family:var(--mono);font-size:42px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
 .mlist{display:flex;flex-direction:column;gap:1px;background:var(--line);border:1px solid var(--line);
   border-radius:11px;overflow:hidden}
 .mrow{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:8px;padding:9px 11px;
@@ -299,7 +321,7 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
 .specbar{padding:8px 12px;border-radius:999px;text-align:center;font-size:12.5px;font-weight:700;
   color:var(--amber);background:rgba(245,165,36,.12);border:1px solid rgba(245,165,36,.45)}
 .specview .hold,.specview .numpad,.specview .rpsrow,.specview .passgrid,.specview .aimarea,
-.specview .pad,.specview .cups .cup,.specview .fpad,
+.specview .pad,.specview .cups .cup,.specview .fpad,.specview .tappad,
 .specview #cw,.specview #cok,.specview #ok,.specview #uniSubmit{
   pointer-events:none !important;opacity:.62}
 
@@ -486,7 +508,7 @@ dialog.pop::backdrop{background:rgba(0,0,0,.62)}
 const EMOJIS=["🦊","🐻","🐼","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🐔","🐧","🦉","🦖","🐙","🦄"];
 const MAXP=15;
 const FUSE_MIN=2500, FUSE_MAX=10500;
-const NV_COUNT=3000;    // 동시 시작 카운트다운
+const NV_COUNT=5000;    // 동시 시작 카운트다운
 const NV_GRACE=400;     // 폭발 직전에 뗀 신호가 도착할 여유
 const NV_CAP=20000;     // 안전 상한
 const UNI_LIMIT=30000, REVEAL_MS=6000, UNI_MAX=50;
@@ -511,20 +533,28 @@ const GAMES={
   shell:{icon:"🧢",name:"야바위",ds:"공이 든 컵을 끝까지 눈으로 따라가세요. 맞힌 사람은 탈출, 틀리면 다음 라운드로."},
   fight:{icon:"🥊",name:"격투",ds:"1대1 스틱맨 대결. 짝이 없으면 컴퓨터와 붙습니다. 이긴 사람은 탈출, 진 사람은 다음 라운드로."},
   aim:{icon:"🎯",name:"과녁 맞추기",ds:"15초 동안 뜨는 과녁을 빠르게 누르세요. 점수가 가장 낮은 사람이 삽니다."},
+  race:{icon:"🐎",name:"경마",ds:"15초 동안 화면을 빠르게 두드려 내 말을 달리게 하세요. 꼴찌가 삽니다."},
+  tug:{icon:"🪢",name:"줄다리기",ds:"두 팀으로 나뉘어 15초 동안 당깁니다. 진 팀에서 가장 적게 당긴 사람이 삽니다."},
   cafe:{icon:"☕",name:"카페 랜덤 고르기",ds:"방장이 후보 카페를 적으면 룰렛으로 오늘 갈 곳을 정합니다. 커피값과는 별개예요."},
   random:{icon:"🎲",name:"게임 랜덤 고르기",ds:"아래 게임 중 하나를 무작위로 골라 그대로 시작합니다."}
 };
 // 격투 비활성화: 이 배열이 로비 목록과 랜덤 뽑기의 유일한 출처라 여기서 빼면 어디에도 안 나온다
-const PLAY_GAMES=["nerve","bomb","unique","roul","react","rps","cho","shell","aim"];
+const PLAY_GAMES=["nerve","bomb","unique","roul","react","rps","cho","shell","aim","race","tug"];
 const MENU=["cafe","random"].concat(PLAY_GAMES);
 const MAX_CAFE=20;
 const PICK_SHUFFLE=3000, PICK_REVEAL=1600;   // 랜덤 고르기: 섞는 시간 / 공개 후 시작까지
+/* 공통 시작 카운트. 자기 게임 화면에서 이미 카운트를 세는 게임과 카페 고르기(방장이 후보를 적는 화면)는
+   그 화면으로 바로 들어가고, 나머지는 ready 단계에서 5초를 센 뒤 시작한다. */
+const GO_COUNT=5000;
+const SELF_COUNT={nerve:1, cho:1, aim:1, fight:1, cafe:1};
+/* 경마 · 줄다리기: 누른 횟수가 그대로 거리다. RACE_GOAL 번이면 트랙 끝. */
+const RACE_MS=15000, RACE_GOAL=90, TUG_SPAN=50, TAP_SEND=180;
 const SHELL_PEEK=1300, SHELL_MS=15000, SHELL_PICK=8000;   // 야바위: 확인 / 섞기 / 고르기
-const AIM_COUNT=3000, AIM_MS=15000, AIM_POOL=6;           // 과녁: 카운트다운 / 진행 시간 / 동시 표시 한도
+const AIM_COUNT=5000, AIM_MS=15000, AIM_POOL=10;          // 과녁: 카운트다운 / 진행 시간 / 동시 표시 한도
 
 /* 격투 — 1대1 동시 대전. 짝이 없으면 컴퓨터가 상대한다.
    판정은 전부 방장이 하고(30Hz), 화면에는 12Hz 로 보낸 뒤 각 기기가 보간해 그린다. */
-const FIGHT_READY=3000, FIGHT_MS=60000, FIGHT_HP=100;
+const FIGHT_READY=5000, FIGHT_MS=60000, FIGHT_HP=100;
 const F_MINX=9, F_MAXX=91, F_GAP=9, F_SPEED=34, F_BSPEED=17;
 const F_HITFX=180;                                      // 맞은 자세를 보여줄 시간 (조작은 안 묶인다)
 const F_GRAV=380, F_JUMPV=122, F_REACHY=22;             // 체공 0.64초, 최고 높이 20
@@ -628,6 +658,7 @@ function makeShuffleSeq(){
   const seq=[]; let t=0,i=0;
   while(t<SHELL_MS){
     const d=Math.max(200,760-i*24);       // 최소 0.2초
+    if(t+d>SHELL_MS) break;                // 15초를 넘기는 수는 넣지 않는다 (끝에서 동작이 잘려 보였다)
     const rot=Math.random() < 0.20+0.35*(t/SHELL_MS);
     let p;
     if(rot){
@@ -658,9 +689,9 @@ function makeAimSeq(){
     do{                                   // 탭 영역이 넓어진 만큼 간격도 넓게, 판 안쪽으로만
       x=14+Math.random()*72; y=14+Math.random()*72; tries++;
     }while(tries<40 && seq.some(s=>t<s.t+s.life+150 &&
-           Math.sqrt((s.x-x)*(s.x-x)+(s.y-y)*(s.y-y))<32));
+           Math.sqrt((s.x-x)*(s.x-x)+(s.y-y)*(s.y-y))<25));
     seq.push({x:Math.round(x*10)/10, y:Math.round(y*10)/10, t, life});
-    t+=Math.max(360,Math.round(720-320*r));
+    t+=Math.max(230,Math.round(500-250*r));
   }
   return seq;
 }
@@ -999,14 +1030,14 @@ function initHostState(){
     cafes:[], cafePick:null, shell:null, shellRound:1, shellAns:null, aim:null,
     fights:null, fightRound:1,
     holder:null, from:null, passes:0,
-    entries:{}, board:null, note:"", loser:null, lastLoser:null, menu:{},
+    entries:{}, board:null, note:"", loser:null, lastLoser:null, menu:{}, teams:{},
     rematch:0, remain:0
   };
   ST.players[ME.id]={name:ME.name, emoji:ME.emoji, on:true};
   ST.order.push(ME.id);
   HOST={picks:{}, rps:{}, cpu:0, bombStart:0, bombTick:0, phaseStart:0, handAt:0, lastB:0,
         fuse:0, goAt:0, boomAt:0, spinAt:0, roulLoser:null, taken:{}, seq:0,
-        kicked:{}, pickGame:null, shellPick:{}, shellAns:0, fm:[], fTick:0, next:null};
+        kicked:{}, pickGame:null, shellPick:{}, shellAns:0, fm:[], fTick:0, next:null, pend:null};
 }
 
 /* 게스트에게 보내는 상태. ST.entries 에는 애초에 숫자를 담지 않으므로(HOST.picks 에만 보관)
@@ -1056,6 +1087,14 @@ function handleAction(from,d){
   switch(d.t){
     case "start": if(from!==ST.hostId) return; return startGame(d.game,d.trials,d.cafes);
     case "lobby": if(from!==ST.hostId) return; return toLobby();
+    case "tap": {                                  // 경마 · 줄다리기: 누적 탭 수
+      if(ST.phase!=="play"||(ST.game!=="race"&&ST.game!=="tug")) return;
+      if(ST.roster.indexOf(from)<0) return;
+      const n=clamp(Math.round(d.n||0),0,9999);
+      const e=ST.entries[from]||(ST.entries[from]={n:0});
+      if(n>e.n) e.n=n;                             // 늦게 도착한 패킷에 깎이지 않게 올리기만 한다
+      return;                                      // 방송은 hostTick 이 묶어서 한다
+    }
     case "nerve": {
       if(ST.phase!=="play"||ST.game!=="nerve") return;
       if(ST.roster.indexOf(from)<0) return;
@@ -1237,8 +1276,21 @@ function handleAction(from,d){
   }
 }
 
+/* 어느 게임이든 5초를 센 뒤 시작한다. 자기 화면에서 직접 카운트하는 게임(배짱·초성·과녁)과
+   카페 고르기는 그 화면이 곧 대기 화면이라 바로 들어간다. */
 function startGame(g,trials,cafes){
   if(!GAMES[g]||g==="random") return;
+  if(SELF_COUNT[g]) return beginGame(g,trials,cafes);
+  const roster=playingIds();
+  if(!roster.length){ if(Net.role==="host") toast("참가할 사람이 없어요"); return; }
+  ST.phase="ready"; ST.game=g; ST.stage=null; ST.roster=roster.slice();
+  ST.board=null; ST.note=""; ST.loser=null; ST.remain=GO_COUNT;
+  HOST.pend={g,trials,cafes}; HOST.phaseStart=Date.now(); HOST.lastB=0;
+  netBroadcast();
+}
+function beginGame(g,trials,cafes){
+  if(!GAMES[g]||g==="random") return;
+  HOST.pend=null;
   const roster = g==="cafe" ? onlineIds() : playingIds();
   if(!roster.length){ if(Net.role==="host") toast("참가할 사람이 없어요"); return; }
   if(g==="react") ST.trials=clamp(Math.round(trials||REACT_TRIALS),1,20);
@@ -1249,7 +1301,7 @@ function startGame(g,trials,cafes){
   ST.remain = g==="nerve"?NV_COUNT : g==="unique"?UNI_LIMIT : g==="react"?REACT_LIMIT
             : g==="rps"?RPS_LIMIT : g==="cho"?NV_COUNT
             : g==="shell"?SHELL_PEEK : g==="aim"?AIM_COUNT
-            : g==="fight"?FIGHT_READY : 0;
+            : g==="fight"?FIGHT_READY : (g==="race"||g==="tug")?RACE_MS : 0;
   ST.stage=null; ST.boom=false; ST.spin=null; ST.cpu=null; ST.aborted=false;
   if(g==="nerve"){
     // 이번 라운드의 폭탄 시간은 단 하나. 전원에게 똑같이 적용되며 방장 기기 밖으로 나가지 않는다.
@@ -1277,6 +1329,14 @@ function startGame(g,trials,cafes){
   if(g==="aim"){
     ST.stage="count"; ST.aim={seq:makeAimSeq()};
   }
+  if(g==="race"||g==="tug"){
+    ST.teams={};
+    if(g==="tug"){                               // 두 팀으로 무작위 분할 (A=0, B=1)
+      const ids=roster.slice();
+      for(let i=ids.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=ids[i]; ids[i]=ids[j]; ids[j]=t; }
+      ids.forEach((id,i)=>{ ST.teams[id]=i%2; });
+    }
+  }
   if(g==="fight"){
     ST.alive=roster.slice(); ST.fightRound=1;
     makePairs(roster.slice());
@@ -1296,13 +1356,13 @@ function startGame(g,trials,cafes){
   netBroadcast();
 }
 function toLobby(){
-  ST.aborted = (ST.phase==="play"||ST.phase==="reveal");   // 결과를 못 보고 접은 판인지
+  ST.aborted = (ST.phase==="play"||ST.phase==="reveal"||ST.phase==="ready");   // 결과를 못 보고 접은 판인지
   ST.phase="lobby"; ST.game=null; ST.roundKey=null; ST.entries={}; ST.board=null;
   ST.lastLoser=ST.loser||ST.lastLoser; ST.loser=null; ST.note="";
   ST.stage=null; ST.boom=false; ST.spin=null; ST.cpu=null; ST.cho=null; ST.pickGame=null;
-  ST.shell=null; ST.shellAns=null; ST.aim=null; ST.fights=null;
+  ST.shell=null; ST.shellAns=null; ST.aim=null; ST.fights=null; ST.teams={};
   HOST.picks={}; HOST.rps={}; HOST.taken={}; HOST.seq=0; HOST.next=null; HOST.pickGame=null;
-  HOST.shellPick={};
+  HOST.shellPick={}; HOST.pend=null;
   netBroadcast();
 }
 
@@ -1313,6 +1373,20 @@ function hostTick(){
 
   // 진행 중에는 1초에 한 번만 방송하고, 그 사이 카운트다운은 각 기기가 보간한다.
   const beat=()=>{ if(now-HOST.lastB>=1000){ HOST.lastB=now; netBroadcast(); } };
+
+  if(ST.phase==="ready"){                                  // 모든 게임 공통 5초 카운트
+    ST.remain=Math.max(0,GO_COUNT-(now-HOST.phaseStart));
+    if(ST.remain<=0) return HOST.pend?beginGame(HOST.pend.g,HOST.pend.trials,HOST.pend.cafes):toLobby();
+    return beat();
+  }
+
+  if(ST.phase==="play"&&(ST.game==="race"||ST.game==="tug")){
+    ST.remain=Math.max(0,RACE_MS-(now-HOST.phaseStart));
+    // 마지막 탭 보고가 도착할 여유를 두고 끝낸다
+    if(now-HOST.phaseStart>RACE_MS+400) return ST.game==="tug"?resolveTug():resolveRace();
+    if(now-HOST.lastB>=200){ HOST.lastB=now; netBroadcast(); }   // 5Hz 로 보내고 각 기기가 보간
+    return;
+  }
 
   if(ST.phase==="play"&&ST.game==="bomb"){
     const total=now-HOST.bombStart;
@@ -1572,6 +1646,34 @@ function resolveShell(){
   netBroadcast();
 }
 
+const tapOf=id=>((ST.entries[id]||{}).n||0);
+function resolveRace(){
+  const rows=ST.roster.map(id=>({id,n:tapOf(id)})).sort((a,b)=>b.n-a.n);
+  const L=rows[rows.length-1].id;
+  ST.phase="result"; ST.loser=L; ST.lastLoser=L;
+  ST.note="1위 "+rows[0].n+"번 · "+(RACE_MS/1000)+"초";
+  ST.board=rows.map(r=>({id:r.id, loser:r.id===L, label:r.n+"번"}));
+  netBroadcast();
+}
+/* 줄다리기: 팀 합이 적은 쪽이 지고, 그 팀에서 가장 적게 당긴 사람이 산다.
+   동점이거나 한쪽 팀이 비면(혼자 테스트) 전원 중에서 가장 적게 당긴 사람. */
+function resolveTug(){
+  const team=t=>ST.roster.filter(id=>ST.teams[id]===t);
+  const sum=t=>team(t).reduce((a,id)=>a+tapOf(id),0);
+  const a=sum(0), b=sum(1);
+  const lose = (a===b||!team(0).length||!team(1).length) ? -1 : (a<b?0:1);
+  let pool = lose<0 ? ST.roster.slice() : team(lose);
+  if(!pool.length) pool=ST.roster.slice();
+  const L=pool.slice().sort((x,y)=>tapOf(x)-tapOf(y))[0];
+  const rows=ST.roster.map(id=>({id,n:tapOf(id),t:ST.teams[id]}))
+                      .sort((x,y)=>(x.t-y.t)||(y.n-x.n));
+  ST.phase="result"; ST.loser=L; ST.lastLoser=L;
+  ST.note="A팀 "+a+" : "+b+" B팀"+(lose<0?" · 무승부":" · "+(lose===0?"B":"A")+"팀 승");
+  ST.board=rows.map(r=>({id:r.id, loser:r.id===L,
+    label:(r.t===0?"A":r.t===1?"B":"-")+" "+r.n+"번"}));
+  netBroadcast();
+}
+
 function resolveAim(){
   const rows=ST.roster.map(id=>{
     const e=ST.entries[id]||{};
@@ -1797,6 +1899,7 @@ function currentView(){
   if(Net.role==="guest"&&!Net.ok) return "lost";
   const m=ST;
   if(m.phase==="lobby") return "lobby";
+  if(m.phase==="ready") return "ready:"+m.game;
   if(m.phase==="play"){
     // 관전자도 같은 게임 화면을 본다. 조작만 못 하게 막는다 (render 의 specview 처리)
     if(m.game==="bomb") return "bomb:"+m.roundKey+":"+(m.holder===ME.id?"h":"w");
@@ -1808,6 +1911,7 @@ function currentView(){
     if(m.game==="cafe") return "cafe:"+m.roundKey;
     if(m.game==="shell") return "shell:"+m.roundKey;
     if(m.game==="aim") return "aim:"+m.roundKey;
+    if(m.game==="race"||m.game==="tug") return m.game+":"+m.roundKey;
     if(m.game==="fight") return "fight:"+m.roundKey;
     return "uni:"+m.roundKey+":"+(m.entries[ME.id]&&m.entries[ME.id].submitted?"s":"p");
   }
@@ -1828,9 +1932,13 @@ function render(){
   if(vk0!=="aim"&&vk0!=="fight") document.body.classList.remove("noscroll");
   if(v!==viewKey){
     viewKey=v; const keep=refs.msg; refs={msg:keep}; stage.innerHTML="";
+    // 로비를 스크롤해 둔 채로 게임이 시작되면 화면이 내려간 상태로 보여서 매번 맨 위로 올린다
+    try{ window.scrollTo(0,0); }catch(e){}
+    closeMenuPop();                      // 게임 중에 주문 팝업이 남아 있지 않게
+
     ({name:vName, entry:vEntry, conn:vConn, fatal:vFatal, lost:vLost, lobby:vLobby,
       nerve:vNerve, bomb:vBomb, uni:vUni, roul:vRoul, react:vReact, rps:vRps, cho:vCho, cafe:vCafe,
-      shell:vShell, aim:vAim, fight:vFight,
+      shell:vShell, aim:vAim, fight:vFight, race:vRace, tug:vRace, ready:vReady,
       picking:vPicking, reveal:vReveal, result:vResult, spec:vSpec
      }[v.split(":")[0]]||vLobby)();
   }
@@ -2564,7 +2672,7 @@ function paintCho(){
 /* ---- 야바위 ---- */
 /* 컵 위치는 매 프레임 직접 계산한다. 두 컵이 서로 반대 방향으로 호를 그리며 지나가고
    앞으로 지나가는 쪽은 살짝 커지면서 위로 떠서, 평면 슬라이드보다 훨씬 따라가기 쉽다. */
-const shell={key:"",applied:0,goLocal:0,stage:"",raf:0,mv:null,
+const shell={key:"",applied:0,goLocal:0,stage:"",raf:0,mv:null,t0:0,at:[],
              cupSlot:[0,1,2], cupAtSlot:[0,1,2]};
 // 컵 폭(21%) 기준 한 자리 간격. 자리 0·1·2 가 화면의 8% / 39.5% / 71% 에 놓인다.
 const CUP_PITCH=150;
@@ -2590,8 +2698,30 @@ function drawCups(){
       "rotate("+(dir? -dir*arc*6 : 0).toFixed(1)+"deg)";
   }
 }
+/* 섞는 수를 rAF 에서 진행한다. 100ms 간격인 patch 에서 돌리면 한 수의 시작이 그만큼 밀려,
+   간격이 0.2초까지 짧아지는 후반에 앞 동작이 잘려 끊겨 보였다. 시작 시각도 예정표에서 읽는다. */
+function shellAdvance(){
+  const seq=ST.shell&&ST.shell.seq; if(!seq||!shell.t0) return;
+  const el=performance.now()-shell.t0;
+  while(shell.applied<seq.length && shell.at[shell.applied]<=el){
+    const i=shell.applied, m=seq[i];
+    const prev=shell.cupAtSlot.slice(), mvm={};
+    for(let slot=0;slot<3;slot++){
+      const cup=prev[slot], to=m.p[slot];
+      shell.cupAtSlot[to]=cup; shell.cupSlot[cup]=to;
+      if(to!==slot){
+        mvm[cup]={from:slot, to,
+          dir:(to>slot?1:-1)*(m.f?-1:1),
+          amp:Math.abs(to-slot)>1?1.4:1};   // 멀리 가는 컵은 더 크게 호를 그린다
+      }
+    }
+    shell.mv={t0:shell.t0+shell.at[i], dur:m.d, m:mvm};
+    shell.applied++;
+  }
+}
 function shellFrame(){
   if(!refs.shell||!ST||ST.game!=="shell"){ shell.raf=0; return; }
+  if(ST.stage==="shuffle") shellAdvance();
   drawCups();
   shell.raf=requestAnimationFrame(shellFrame);
 }
@@ -2638,6 +2768,9 @@ function paintShell(){
     if(st==="shuffle"){
       shell.applied=0; shell.mv=null;
       shell.cupSlot=[0,1,2]; shell.cupAtSlot=[0,1,2];
+      shell.t0=performance.now();                 // 수마다 예정 시각을 미리 적어 둔다
+      shell.at=[]; let acc=0;
+      for(const q of m.shell.seq){ shell.at.push(acc); acc+=q.d; }
     }
     r.shown="";
   }
@@ -2652,25 +2785,6 @@ function paintShell(){
   if(st==="shuffle"){
     r.ball.classList.add("hidden");
     r.cups.forEach(e=>e.classList.remove("up"));
-    const el=Date.now()-shell.goLocal, seq=m.shell.seq;
-    let t=0,k=0;
-    while(k<seq.length && t<=el){ t+=seq[k].d; k++; }
-    while(shell.applied<k && shell.applied<seq.length){
-      const s=seq[shell.applied];
-      const prev=shell.cupAtSlot.slice();     // prev[자리] = 그 자리에 있던 컵
-      const mvm={};
-      for(let slot=0;slot<3;slot++){
-        const cup=prev[slot], to=s.p[slot];
-        shell.cupAtSlot[to]=cup; shell.cupSlot[cup]=to;
-        if(to!==slot){
-          mvm[cup]={from:slot, to,
-            dir:(to>slot?1:-1)*(s.f?-1:1),
-            amp:Math.abs(to-slot)>1?1.4:1};   // 멀리 가는 컵은 더 크게 호를 그린다
-        }
-      }
-      shell.mv={t0:performance.now(), dur:s.d, m:mvm};
-      shell.applied++;
-    }
     r.ss.className="cstat"; r.ss.textContent="섞는 중…";
     r.sn.textContent="남은 시간 "+Math.ceil(getRemain()/1000)+"초";
     return;
@@ -3022,6 +3136,116 @@ function paintPicking(){
   r.c.textContent="곧 시작합니다";
 }
 
+/* ---- 공통 시작 카운트 ---- */
+function vReady(){
+  keepAwake(true);
+  const m=ST, g=GAMES[m.game]||{icon:"🎮",name:"게임",ds:""};
+  stage.innerHTML=
+    '<div class="eyebrow">'+((m.roster||[]).length)+'명 참가</div>'+
+    '<h2 class="title" style="margin-top:-8px">준비하세요</h2>'+
+    '<div class="pickbox hit"><span class="pkic">'+g.icon+'</span>'+
+    '<span class="pknm">'+esc(g.name)+'</span>'+
+    '<span class="pkds">'+esc(g.ds)+'</span></div>'+
+    '<div class="bigtime"><span id="rdn">'+Math.ceil(GO_COUNT/1000)+'</span>'+
+    '<span class="u">초 후 시작</span></div>';
+  refs.rdy={n:$("#rdn"), last:-1};
+  paintReady();
+}
+function paintReady(){
+  const r=refs.rdy; if(!r) return;
+  const s=Math.max(1,Math.ceil(getRemain()/1000));
+  if(r.last!==s){ r.last=s; r.n.textContent=s; buzz(12); }
+}
+
+/* ---- 경마 · 줄다리기 ---- */
+/* 누른 횟수가 그대로 거리다. 내 화면은 내 숫자로 바로 반응하고(지연 0),
+   남의 말은 방장이 0.2초마다 보내 주는 숫자로 움직인다. */
+const tap={key:"",n:0,sent:0,at:0};
+function sendTap(force){
+  if(tap.sent===tap.n) return;
+  const now=Date.now();
+  if(!force && now-tap.at<TAP_SEND) return;
+  tap.at=now; tap.sent=tap.n;
+  netSend({t:"tap", n:tap.n});
+}
+function vRace(){
+  keepAwake(true);
+  const m=ST, isTug=(m.game==="tug");
+  if(tap.key!==m.roundKey){ tap.key=m.roundKey; tap.n=0; tap.sent=0; tap.at=0; }
+  const ids=m.roster.slice();
+  if(isTug) ids.sort((x,y)=>((m.teams||{})[x]||0)-((m.teams||{})[y]||0));
+  stage.innerHTML=
+    '<div class="eyebrow">'+(isTug?"줄다리기":"경마")+' · '+m.roster.length+'명 · '+(RACE_MS/1000)+'초</div>'+
+    '<h2 class="title" style="margin-top:-8px">'+(isTug?"빠르게 눌러 당기세요":"빠르게 눌러 달리세요")+'</h2>'+
+    '<div class="deadline"><i id="bar"></i></div>'+
+    (isTug?'<div class="rope"><i id="knot"></i></div><div class="note" id="tl"></div>':'')+
+    '<div class="track">'+ids.map(id=>
+      '<div class="lane"><span class="ln'+(id===ME.id?" me":"")+'">'+
+        (isTug?((m.teams||{})[id]===1?"B ":"A "):"")+esc(emojiOf(id))+" "+esc(nameOf(id))+'</span>'+
+      '<span class="lt"><i></i><b data-id="'+esc(id)+'">'+esc(emojiOf(id))+'</b></span>'+
+      '<span class="lc" data-id="'+esc(id)+'">0</span></div>').join("")+'</div>'+
+    '<button class="tappad" id="tp"><span class="tl2">'+(isTug?"당기기":"달리기")+'</span>'+
+    '<span class="tn" id="tn">0</span></button>'+
+    '<div class="panel"><ul class="rulelist">'+
+    (isTug
+      ? '<li>두 팀으로 <b>무작위</b>로 나뉘었습니다. 버튼을 빠르게 두드려 줄을 당기세요.</li>'+
+        '<li>팀 전체의 횟수를 더해 많은 쪽이 이깁니다. 매듭이 우리 쪽으로 오면 <span class="cool">이기는 중</span>.</li>'+
+        '<li><span class="hot">진 팀에서 가장 적게 당긴 사람</span>이 삽니다.</li>'
+      : '<li>버튼을 빠르게 두드리면 그만큼 내 말이 앞으로 갑니다. '+RACE_GOAL+'번이면 결승선.</li>'+
+        '<li>위 트랙에 <span class="cool">전원의 말</span>이 실시간으로 보입니다.</li>'+
+        '<li>15초 뒤 <span class="hot">가장 적게 두드린 사람</span>이 삽니다.</li>')+
+    '<li>관전 중인 사람은 보기만 합니다.</li></ul></div>'+
+    '<div class="note" id="rn"></div>';
+  const lane={};
+  stage.querySelectorAll(".lane .lt b").forEach(b=>{
+    lane[b.dataset.id]={b, c:stage.querySelector('.lc[data-id="'+b.dataset.id+'"]'), last:-1};
+  });
+  refs.race={bar:$("#bar"), tn:$("#tn"), pad:$("#tp"), rn:$("#rn"),
+             knot:$("#knot"), tl:$("#tl"), lane};
+  const hit=ev=>{
+    if(ev) ev.preventDefault();
+    if(!ST||ST.phase!=="play"||getRemain()<=0) return;
+    if(ST.roster.indexOf(ME.id)<0) return;             // 관전자는 기록되지 않는다
+    tap.n++;
+    refs.race.tn.textContent=tap.n;
+    if(tap.n%4===0) buzz(8);
+    sendTap();
+    paintRace();
+  };
+  refs.race.pad.addEventListener("pointerdown",hit);
+  refs.race.pad.addEventListener("keydown",ev=>{
+    if((ev.key===" "||ev.key==="Enter")&&!ev.repeat) hit(ev);
+  });
+  paintRace();
+}
+function paintRace(){
+  const m=ST, r=refs.race; if(!r||!m) return;
+  const left=getRemain();
+  r.bar.style.width=(left/RACE_MS*100)+"%";
+  r.bar.parentNode.classList.toggle("warn",left<5000);
+  sendTap(left<=0);
+  const nOf=id=> id===ME.id ? Math.max(tap.n,((m.entries[id]||{}).n||0)) : ((m.entries[id]||{}).n||0);
+  let a=0,b=0;
+  m.roster.forEach(id=>{
+    const v=nOf(id), e=r.lane[id];
+    if((m.teams||{})[id]===0) a+=v; else if((m.teams||{})[id]===1) b+=v;
+    if(!e||e.last===v) return;
+    e.last=v;
+    e.b.style.left=clamp(v/RACE_GOAL*100,0,100).toFixed(1)+"%";
+    e.c.textContent=v;
+  });
+  if(r.knot){
+    const d=clamp((a-b)/TUG_SPAN,-1,1);
+    r.knot.style.left=(50-d*45).toFixed(1)+"%";     // A팀이 많이 당기면 매듭이 왼쪽(A쪽)으로 온다
+    r.tl.textContent="◀ A팀 "+a+"번 · B팀 "+b+"번 ▶"+
+      (a===b?" · 팽팽":(a>b?" · A팀이 당기는 중":" · B팀이 당기는 중"));
+  }
+  if(left<=0){
+    r.pad.disabled=true;
+    r.rn.textContent="끝! "+tap.n+"번 · 결과를 기다리는 중";
+  }else r.rn.textContent="남은 시간 "+(left/1000).toFixed(1)+"초";
+}
+
 /* ---- 공개 ---- */
 function vReveal(){
   const m=ST;
@@ -3119,6 +3343,7 @@ function paintMenu(){
 }
 /* 결과가 나오면 주문 목록을 팝업으로 한 번 띄운다. 아무도 안 적었으면 띄울 게 없다. */
 function openMenuPop(loser){
+  if(!ST||ST.phase!=="result") return;              // 게임 중에는 절대 뜨지 않게
   const d=$("#menupop"); if(!d||!d.showModal||d.open) return;
   if(!ST.order.some(id=>(ST.menu||{})[id])) return;
   $("#mpWho").textContent=nameOf(loser)+"님, 이거 사주세요";
@@ -3268,6 +3493,8 @@ function patch(){
     refs.aim.bar.parentNode.classList.toggle("warn",!counting);
     paintAim();
   }
+  if(refs.race&&m.phase==="play"&&(m.game==="race"||m.game==="tug")) paintRace();
+  if(refs.rdy&&m.phase==="ready") paintReady();
   if(refs.fight&&m.phase==="play"&&m.game==="fight") paintFight();
   if(refs.pick&&m.phase==="picking") paintPicking();
   if(refs.rc&&m.phase==="reveal") refs.rc.textContent=Math.max(0,Math.ceil(getRemain()/1000));
