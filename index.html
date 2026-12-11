@@ -255,7 +255,7 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
 .aimhud .as{font-family:var(--mono);font-size:40px;font-weight:600;font-variant-numeric:tabular-nums}
 .aimhud .au{font-size:15px;color:var(--muted)}
 .aimhud .ah{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:8px}
-.aimarea{position:relative;width:100%;aspect-ratio:1;border-radius:16px;overflow:hidden;
+.aimarea{position:relative;width:min(100%,46dvh);margin-inline:auto;aspect-ratio:1;border-radius:16px;overflow:hidden;
   background:
     radial-gradient(circle at 30% 25%, rgba(245,165,36,.07), transparent 55%),
     repeating-linear-gradient(0deg,transparent 0 23px,rgba(70,58,43,.35) 23px 24px),
@@ -334,7 +334,7 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
   color:var(--amber);background:rgba(245,165,36,.12);border:1px solid rgba(245,165,36,.45)}
 .specview .hold,.specview .numpad,.specview .rpsrow,.specview .passgrid,.specview .aimarea,
 .specview .pad,.specview .cups .cup,.specview .fpad,.specview .tappad,
-.specview #cw,.specview #cok,.specview #ok,.specview #uniSubmit{
+.specview #cw,.specview #cok,.specview #ok,.specview #uniSubmit,.specview .vx{
   pointer-events:none !important;opacity:.62}
 
 /* 게임 랜덤 고르기 */
@@ -351,6 +351,10 @@ input.codein{font-family:var(--mono);font-size:22px;letter-spacing:.3em;text-ali
   background:var(--surface);border:1px solid var(--line)}
 .chobox .lab2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .chobox .chobig{font-family:var(--display);font-size:60px;line-height:1.05;letter-spacing:.12em;color:var(--amber)}
+.vx{margin-left:4px;padding:2px 7px;border-radius:999px;font-size:11px;font-family:var(--mono);
+  background:transparent;border:1px solid var(--line);color:var(--muted);cursor:pointer}
+.vx.on{border-color:var(--ember);color:var(--ember);background:rgba(255,92,62,.14)}
+.vn{margin-left:4px;font-family:var(--mono);font-size:11px;color:var(--ember)}
 .cstat{min-height:20px;text-align:center;font-size:13.5px;color:var(--muted)}
 .cstat.ok{color:var(--mint);font-weight:700}
 .cstat.rej{color:var(--ember);font-weight:700}
@@ -484,6 +488,7 @@ dialog.pop::backdrop{background:rgba(0,0,0,.62)}
 .chip.holder{border-color:var(--amber);background:rgba(245,165,36,.15)}
 .chip.holder .cn{color:var(--amber)}
 
+body.noscroll .roster,body.fixview .roster{display:none}
 .toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--surface2);
   border:1px solid var(--line);color:var(--cream);padding:10px 16px;border-radius:999px;font-size:13px;
   z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:90vw;text-align:center}
@@ -1180,6 +1185,20 @@ function handleAction(from,d){
         netBroadcast();
       });
       return;
+    }
+    case "vote": {                                   // 초성 퀴즈: 이상한 단어 걸러내기
+      if(ST.phase!=="play"||ST.game!=="cho"||ST.stage!=="go") return;
+      if(ST.roster.indexOf(from)<0) return;
+      const t=String(d.id||"");
+      if(t===from) return;                           // 자기 단어에는 못 던진다
+      const e=ST.entries[t];
+      if(!e||!e.ok) return;
+      const v=e.v||(e.v=[]);
+      const i=v.indexOf(from);
+      if(i<0) v.push(from); else v.splice(i,1);      // 한 번 더 누르면 취소
+      if(v.length>=choNeed(ST.roster.length))
+        ST.entries[t]={rej:"vote"};                  // HOST.taken 에는 남겨 둬 아무도 다시 못 쓰게 한다
+      return netBroadcast();
     }
     case "randomPick": {
       if(from!==ST.hostId||ST.phase!=="lobby") return;
@@ -2625,7 +2644,9 @@ function vRps(){
 
 /* ---- 초성 퀴즈 ---- */
 const CHO_REJ={form:"두 글자 · 초성이 맞지 않아요", dup:"이미 나온 단어예요 · 다른 단어로",
-               nodict:"사전에 없는 단어예요"};
+               nodict:"사전에 없는 단어예요", vote:"여러 명이 아니라고 했어요 · 다른 단어로"};
+/* 무효 처리에 필요한 표. 혼자서는 못 거르게 최소 2표, 인원이 늘면 1/3 이상. */
+const choNeed=n=>Math.max(2,Math.ceil((n-1)/3));
 function vCho(){
   keepAwake(true);
   const m=ST;
@@ -2645,11 +2666,17 @@ function vCho(){
     '<li>실제 <b>사전에 있는 단어</b>만 인정됩니다. 위키낱말사전·위키백과로 확인해요.</li>'+
     '<li>같은 단어는 <span class="cool">먼저 낸 사람만</span> 인정 — 늦은 사람은 다른 단어를 쓰면 됩니다.</li>'+
     '<li>틀려도 시간 안에는 <b>몇 번이든</b> 다시 낼 수 있어요.</li>'+
+    '<li>이상한 단어는 목록의 <b>✖</b>를 눌러 <span class="hot">'+choNeed(m.roster.length)+'명</span>이 모이면 '+
+      '무효가 됩니다. 그 사람은 다시 내야 해요.</li>'+
     '<li><span class="hot">가장 늦게 낸 사람</span>(또는 못 낸 사람)이 커피를 삽니다.</li></ul></div>'+
     '<div class="note" id="cn"></div>';
   const inp=$("#cw"), ok=$("#cok");
   refs.cho={inp, ok, cs:$("#cs"), cl:$("#cl"), bar:$("#bar"), cn:$("#cn"),
             lab:$("#clab"), big:$("#cbig"), shown:"", bigShown:"", locked:false};
+  refs.cho.cl.onclick=ev=>{                        // 목록은 계속 다시 그려지므로 위임으로 받는다
+    const b=ev.target.closest(".vx"); if(!b) return;
+    netSend({t:"vote", id:b.dataset.id}); buzz(12);
+  };
   const send=()=>{
     const e=ST.entries[ME.id]||{};
     if(ST.stage!=="go"||e.ok||e.checking) return;
@@ -2700,13 +2727,19 @@ function paintCho(){
   }
   const rows=m.roster.map(id=>({id,e:m.entries[id]||{}}))
     .filter(x=>x.e.ok).sort((a,b)=>a.e.seq-b.e.seq);
-  const key=rows.map(x=>x.id+x.e.word).join(",");
+  const need=choNeed(m.roster.length);
+  const key=rows.map(x=>x.id+x.e.word+"/"+((x.e.v||[]).length)).join(",");
   if(r.listKey!==key){
     r.listKey=key;
-    r.cl.innerHTML=rows.map((x,i)=>
-      '<span class="rv uniq"><span class="tg">'+(i+1)+'등</span><span>'+esc(emojiOf(x.id))+'</span>'+
-      '<span>'+esc(nameOf(x.id))+'</span><span class="num">'+esc(x.e.word)+'</span></span>').join("")
-      || '<span class="note">아직 아무도 못 냈어요</span>';
+    r.cl.innerHTML=rows.map((x,i)=>{
+      const v=x.e.v||[], mine=v.indexOf(ME.id)>=0;
+      return '<span class="rv uniq"><span class="tg">'+(i+1)+'등</span><span>'+esc(emojiOf(x.id))+'</span>'+
+      '<span>'+esc(nameOf(x.id))+'</span><span class="num">'+esc(x.e.word)+'</span>'+
+      (x.id===ME.id ? (v.length?'<span class="vn">'+v.length+'/'+need+'</span>':'')
+                    : '<button class="vx'+(mine?" on":"")+'" data-id="'+esc(x.id)+
+                      '" title="이상한 단어 신고">✖'+(v.length?" "+v.length+"/"+need:"")+'</button>')+
+      '</span>';
+    }).join("") || '<span class="note">아직 아무도 못 냈어요</span>';
   }
 }
 
